@@ -1,0 +1,190 @@
+rom typing import TypedDict
+from langgraph.graph import StateGraph, END
+from langchain_openai import ChatOpenAI
+
+# Initialize LLM
+llm = ChatOpenAI(model="gpt-4o-mini", temperature=0.7)
+
+
+# Define State
+class State(TypedDict):
+    topic: str
+    arguments: list
+    rounds: int
+
+
+# Create previous dialogue
+def create_dialog(arguments):
+    dialog = ""
+    for role, argument in arguments:
+        dialog += f"\n{role}: {argument}"
+    return dialog
+
+
+# LLM Call
+def llm_call(prompt):
+    response = llm.invoke(prompt)
+    return response.content
+
+
+# Pro Debator
+def debator_pro(s):
+    argument = llm_call(
+        f"You are PRO in a debate.\n"
+        f"Topic: {s['topic']}\n"
+        f"Previous arguments: {create_dialog(s['arguments'])}\n"
+        "Give a strong argument supporting the topic."
+    )
+
+    args = s["arguments"] + [("pro", argument)]
+
+    print("Pro:", argument)
+
+    return {
+        "arguments": args,
+        "rounds": s["rounds"] + 1
+    }
+
+
+# Anti Debator
+def debator_anti(s):
+    argument = llm_call(
+        f"You are ANTI in a debate.\n"
+        f"Topic: {s['topic']}\n"
+        f"Previous arguments: {create_dialog(s['arguments'])}\n"
+        "Reply to the previous arguments."
+    )
+
+    args = s["arguments"] + [("anti", argument)]
+
+    print("Anti:", argument)
+
+    return {
+        "arguments": args,
+        "rounds": s["rounds"] + 1
+    }
+
+
+# Create State Graph
+graph_debate = StateGraph(State)
+
+graph_debate.add_node("debator_pro", debator_pro)
+graph_debate.add_node("debator_anti", debator_anti)
+
+
+# Routing Function
+def route(s):
+    if s["rounds"] > 6:
+        return END
+
+    elif s["rounds"] % 2 == 0:
+        return "debator_pro"
+
+    else:
+        return "debator_anti"
+
+
+# Add Edges
+graph_debate.set_entry_point("debator_pro")
+
+graph_debate.add_conditional_edges(
+    "debator_pro",
+    route,
+    {
+        "debator_pro": "debator_pro",
+        "debator_anti": "debator_anti",
+        END: END
+    }
+)
+
+graph_debate.add_conditional_edges(
+    "debator_anti",
+    route,
+    {
+        "debator_pro": "debator_pro",
+        "debator_anti": "debator_anti",
+        END: END
+    }
+)
+
+
+# Compile Graph
+app = graph_debate.compile()
+
+
+# Run Debate
+result = app.invoke({
+    "topic": "Artificial Intelligence is beneficial for society",
+    "arguments": [],
+    "rounds": 0
+})
+
+print("\nFINAL DEBATE:")
+for role, argument in result["arguments"]:
+    print(f"\n{role}: {argument}")\
+
+
+loader = TextLoader("example. txt")
+documents = loader. load()
+
+
+text_splitter = RecursiveCharacterTextSplitter(
+chunk_size=500
+chunk_ocerlap=100
+）
+docs = text_splitter. split_documents(documents)
+embedding = OpenAIEmbeddings()
+mongodb+srv://vruddhi2710:‹db_password›@cluster0.tzmsltb.mongodb.net/
+
+
+
+from langchain_openai import ChatOpenAI
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import PydanticOutputParser
+from pydantic import BaseModel, Field
+
+class ItneryDict(BaseModel):
+  place: str
+  timeTaken: str
+  bestTimeToVisit: str
+
+# Represents a single day
+class DayPlan(BaseModel):
+  day: str
+  approxCost: int
+  itnery: list[ItneryDict] = Field(description="List of places for this day")
+
+
+# Top-level wrapper for the entire multi-day response
+class TripAdRes(BaseModel):
+  days: list[DayPlan] = Field(description="List of daily trip plans")
+
+
+api_key = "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"
+
+llm = ChatOpenAI(
+    model = "gpt-4o",
+    api_key = api_key
+)
+
+parser = PydanticOutputParser(pydantic_object = TripAdRes)
+
+messages = ChatPromptTemplate.from_messages(
+    [
+        ("system", "You are a Trip advisor, For a given city in India plan a daywise itnery with approx cost, Return valid JSON only {format_instructions}"),
+        ("human", "I want to visit {city} for {n} days")
+    ]
+)
+
+
+chain = messages | llm | parser
+response = chain.invoke({
+    "city": "Udaipur",
+    "n" : 3,
+    "format_instructions" : parser.get_format_instructions()
+})
+print(response.model_dump_json())
+
+
+
